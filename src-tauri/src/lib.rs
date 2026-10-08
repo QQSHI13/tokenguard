@@ -7,6 +7,7 @@ mod commands;
 mod config;
 mod cost;
 mod db;
+pub mod engine;
 mod health;
 #[cfg(feature = "gui")]
 mod license;
@@ -121,6 +122,9 @@ pub fn run() {
             commands::set_beta_channel,
             commands::set_share_over_tailscale,
             commands::set_onboarding_completed,
+            commands::engine_status,
+            commands::engine_start,
+            commands::engine_stop,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

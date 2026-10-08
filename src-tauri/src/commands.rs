@@ -1524,6 +1524,45 @@ pub fn get_monthly_usage(
     db::monthly_usage(&conn, months.unwrap_or(12)).map_err(|e| e.to_string())
 }
 
+// ---- Routing engine (external LiteLLM) ----
+
+fn engine_data_dir(state: &AppState) -> Result<std::path::PathBuf, String> {
+    state
+        .db_path
+        .parent()
+        .map(|p| p.to_path_buf())
+        .ok_or_else(|| "database path has no parent directory".to_string())
+}
+
+/// Status of the external routing engine (LiteLLM).
+#[tauri::command]
+pub async fn engine_status(
+    state: State<'_, Arc<AppState>>,
+) -> Result<crate::engine::EngineStatus, String> {
+    Ok(crate::engine::status(&state.inner().client).await)
+}
+
+/// Generate the engine config from current providers and start the engine.
+#[tauri::command]
+pub async fn engine_start(
+    state: State<'_, Arc<AppState>>,
+) -> Result<crate::engine::EngineStatus, String> {
+    let providers = {
+        let conn = state.inner().db.get().map_err(|e| e.to_string())?;
+        db::list_providers(&conn).map_err(|e| e.to_string())?
+    };
+    let data_dir = engine_data_dir(state.inner())?;
+    crate::engine::start(&providers, &data_dir, &state.inner().client).await
+}
+
+/// Stop the external routing engine. Idempotent.
+#[tauri::command]
+pub async fn engine_stop(
+    state: State<'_, Arc<AppState>>,
+) -> Result<crate::engine::EngineStatus, String> {
+    Ok(crate::engine::stop(&state.inner().client).await)
+}
+
 #[cfg(test)]
 mod tests {
     use crate::backend::{apply_pending_restore, restore_marker_path};
